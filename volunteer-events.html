@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIRST Illinois Robotics: Volunteer Event Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fraunces:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1B2230;--navy:#14213D;--navy2:#1F3159;--bg:#F6F7F9;--frc:#0066B3;--ftc:#F57E25;--fll:#ED1C24}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:'Atkinson Hyperlegible',system-ui,sans-serif;color:var(--ink)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+header{background:var(--navy);color:#fff;padding:56px 0 40px}
+h1{font-family:Fraunces,Georgia,serif;font-size:clamp(30px,5vw,44px);line-height:1.1;margin:0 0 16px}
+header p{font-size:18px;line-height:1.5;margin:0;max-width:720px;color:#E3E8F2}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:32px}
+.how div{background:var(--navy2);border-radius:12px;padding:16px;font-size:16px;line-height:1.45}
+.how b{display:block;font-size:18px;margin-bottom:4px}
+.key{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px;align-items:center}
+.tag{display:inline-block;color:#fff;font-weight:700;font-size:14px;padding:4px 12px;border-radius:6px}
+.frc{background:var(--frc)}.ftc{background:var(--ftc);color:#1B2230}.fll{background:var(--fll)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:28px 0 8px;align-items:center}
+.chip{background:#fff;color:var(--navy);border:2px solid transparent;border-radius:999px;padding:11px 20px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.chip:hover{border-color:var(--navy)}
+button.chip[aria-pressed="true"]{background:var(--navy);color:#fff}
+:focus-visible{outline:3px solid #FFB000;outline-offset:2px}
+.notice{background:#FFF4D6;border-radius:10px;padding:14px 18px;margin-top:24px;line-height:1.45}
+.err{background:#FDE3E1}
+section{margin-top:40px}
+h2{font-family:Fraunces,Georgia,serif;font-size:32px;margin:0 0 16px;color:var(--navy);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.now{font-family:'Atkinson Hyperlegible',sans-serif;font-size:14px;background:#FFB000;color:#1B2230;padding:4px 12px;border-radius:6px}
+.ev{display:flex;flex-wrap:wrap;gap:20px;align-items:center;background:#fff;border-radius:14px;padding:20px;margin-bottom:14px;box-shadow:0 1px 3px rgba(20,33,61,.12)}
+.ev.done{opacity:.65}
+.dt{display:flex;flex-direction:column;align-items:center;justify-content:center;width:72px;height:72px;border-radius:12px;background:#EEF1F6;flex:none}
+.mo{font-size:13px;font-weight:700;letter-spacing:.08em}.dy{font-size:26px;font-weight:700}
+.bd{flex:1;min-width:240px}
+.bd h3{margin:8px 0 6px;font-size:20px}
+.bd a{color:var(--frc);font-size:16px}
+.bd p{margin:8px 0 0;font-size:16px;line-height:1.45}
+.btn{background:var(--navy);color:#fff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:10px}
+.btn:hover{background:var(--frc)}
+details{margin-top:48px}
+summary{cursor:pointer;font-family:Fraunces,Georgia,serif;font-size:24px;color:var(--navy);padding:8px 0}
+footer{padding:48px 0 64px;color:#4A5568;font-size:15px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>FIRST Illinois Robotics: Volunteer Event Guide</h1>
+<p>New to volunteering with FIRST Illinois Robotics? This page lists every FIRST LEGO League, FIRST Tech Challenge and FIRST Robotics Competition event, starting with the current month, so you can find one and sign up to help.</p>
+<div class="how">
+<div><b>1. Start with this month</b>Events are grouped by month and listed in date order. The current month is always first.</div>
+<div><b>2. Check the program</b>The colored label shows which program the event belongs to. Use the filters to show only one.</div>
+<div><b>3. Read what is needed</b>Each event lists the volunteer roles we need. Tap the address to open it in Google Maps.</div>
+<div><b>4. Sign up</b>Use the sign-up button on the event to register as a volunteer.</div>
+</div>
+<div class="key"><span style="font-weight:700">Programs:</span><span class="tag fll">FLL (FIRST LEGO League)</span><span class="tag ftc">FTC (FIRST Tech Challenge)</span><span class="tag frc">FRC (FIRST Robotics Competition)</span></div>
+</div></header>
+
+<main class="wrap">
+<div id="status" role="status"></div>
+<div class="tools" id="filters" aria-label="Filter by program"></div>
+<nav class="tools" id="months" aria-label="Jump to month"></nav>
+<div id="list"></div>
+</main>
+<footer><div class="wrap">Questions about volunteering? Contact FIRST Illinois Robotics.</div></footer>
+
+<script>
+/* ============ SETUP: paste your published Google Sheet CSV link here ============
+   In Google Sheets: File > Share > Publish to web > choose the events tab and "Comma-separated values (.csv)" > Publish.
+   Sheet columns (row 1 headers): Date | Program | Event Name | Address | Volunteer Needs | Register URL
+   Date format: YYYY-MM-DD (for example 2027-02-14). Program: FLL, FTC or FRC. */
+const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSvMo4ueNWVRyiYbik3__UP24YYjJGnsS9oWzSchTzGCpQOdkDvBilhIBSLon0x6NAnHST9Zc-MwqsP/pub?gid=0&single=true&output=csv";
+/* ================================================================================ */
+
+const PROGRAMS = {FLL:"fll", FTC:"ftc", FRC:"frc"};
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const $ = id => document.getElementById(id);
+let events = [], active = new Set(Object.keys(PROGRAMS));
+
+function parseCSV(text){
+  const rows=[]; let row=[], cell="", q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=c; }
+    else if(c==='"') q=true;
+    else if(c===','){ row.push(cell); cell=""; }
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n') i++; row.push(cell); rows.push(row); row=[]; cell=""; }
+    else cell+=c;
+  }
+  if(cell||row.length){ row.push(cell); rows.push(row); }
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+function parseDate(s){
+  s=(s||"").trim(); let m;
+  if((m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return new Date(+m[1],+m[2]-1,+m[3]);
+  if((m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return new Date(+m[3],+m[1]-1,+m[2]);
+  return null;
+}
+function fromCSV(text){
+  const rows=parseCSV(text), head=rows.shift().map(h=>h.trim().toLowerCase());
+  const col=n=>head.indexOf(n);
+  const ix={date:col("date"),prog:col("program"),name:col("event name"),addr:col("address"),need:col("volunteer needs"),url:col("register url")};
+  return rows.map(r=>({date:parseDate(r[ix.date]),program:(r[ix.prog]||"").trim().toUpperCase(),name:(r[ix.name]||"").trim(),
+    address:(r[ix.addr]||"").trim(),needs:(r[ix.need]||"").trim(),url:(r[ix.url]||"").trim()})).filter(e=>e.date&&PROGRAMS[e.program]);
+}
+function sample(){
+  const t=new Date(), d=(m,day)=>new Date(t.getFullYear(),t.getMonth()+m,day);
+  const mk=(date,program)=>({date,program,name:"[Event name]",address:"[Street address, City, IL]",needs:"[Roles and headcount]",url:"#"});
+  return [mk(d(0,20),"FLL"),mk(d(0,27),"FTC"),mk(d(1,8),"FTC"),mk(d(1,22),"FRC"),mk(d(2,5),"FRC"),mk(d(-1,10),"FLL")];
+}
+function safeUrl(u){ return /^https?:\/\//i.test(u) ? u : "#"; }
+function el(tag,cls,text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+
+function card(e,today){
+  const c=el("div","ev"+(e.date<today?" done":""));
+  const dt=el("div","dt"); dt.append(el("span","mo",MONTHS[e.date.getMonth()].slice(0,3).toUpperCase()),el("span","dy",String(e.date.getDate()))); c.append(dt);
+  const bd=el("div","bd"); bd.append(el("span","tag "+PROGRAMS[e.program],e.program),el("h3",null,e.name||"Event"));
+  if(e.address){ const a=el("a",null,e.address); a.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(e.address); a.target="_blank"; a.rel="noopener"; bd.append(a); }
+  const p=el("p"); p.append(el("b",null,"Volunteers needed: "),document.createTextNode(e.needs||"Details coming soon")); bd.append(p); c.append(bd);
+  const b=el("a","btn","Sign up to volunteer"); b.href=safeUrl(e.url); b.target="_blank"; b.rel="noopener"; c.append(b);
+  return c;
+}
+function monthSection(key,items,today,isNow){
+  const [y,m]=key.split("-").map(Number), s=el("section"); s.id="m-"+key;
+  const h=el("h2",null,MONTHS[m]+" "+y); if(isNow) h.append(el("span","now","This month")); s.append(h);
+  items.forEach(e=>s.append(card(e,today))); return s;
+}
+function render(){
+  const today=new Date(); today.setHours(0,0,0,0);
+  const curKey=today.getFullYear()+"-"+today.getMonth();
+  const groups={};
+  events.filter(e=>active.has(e.program)).sort((a,b)=>a.date-b.date).forEach(e=>{ const k=e.date.getFullYear()+"-"+e.date.getMonth(); (groups[k]=groups[k]||[]).push(e); });
+  const val=k=>{const [y,m]=k.split("-").map(Number);return y*12+m;}, cur=val(curKey);
+  const keys=Object.keys(groups).sort((a,b)=>val(a)-val(b));
+  const upcoming=keys.filter(k=>val(k)>=cur), past=keys.filter(k=>val(k)<cur);
+  const list=$("list"), nav=$("months"); list.replaceChildren(); nav.replaceChildren();
+  upcoming.forEach(k=>{ list.append(monthSection(k,groups[k],today,k===curKey)); const [y,m]=k.split("-").map(Number); const a=el("a","chip",MONTHS[m]+(y!==today.getFullYear()?" "+y:"")); a.href="#m-"+k; nav.append(a); });
+  if(!upcoming.length) list.append(el("p",null,"No upcoming events match this filter."));
+  if(past.length){ const d=el("details"); d.append(el("summary",null,"Earlier events ("+past.length+" "+(past.length===1?"month":"months")+")")); past.forEach(k=>d.append(monthSection(k,groups[k],today,false))); list.append(d); }
+}
+function buildFilters(){
+  const box=$("filters"); box.append(el("span",null,"Show:"));
+  Object.keys(PROGRAMS).forEach(p=>{ const b=el("button","chip",p); b.type="button"; b.setAttribute("aria-pressed","true");
+    b.onclick=()=>{ active.has(p)?active.delete(p):active.add(p); b.setAttribute("aria-pressed",active.has(p)); render(); }; box.append(b); });
+}
+async function init(){
+  buildFilters();
+  if(!SHEET_CSV_URL){ events=sample(); $("status").append(el("div","notice","Showing sample events. Paste your published Google Sheet link into SHEET_CSV_URL in index.html to show real events."));
+  } else {
+    try{ const r=await fetch(SHEET_CSV_URL); if(!r.ok) throw new Error(r.status); events=fromCSV(await r.text()); }
+    catch(err){ $("status").append(el("div","notice err","We could not load the event list. Please refresh the page or try again later.")); }
+  }
+  render();
+}
+init();
+</script>
+</body>
+</html>
