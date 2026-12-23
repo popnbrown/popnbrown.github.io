@@ -63,17 +63,12 @@ footer{padding:48px 0 64px;color:#4A5568;font-size:15px}
 <nav class="tools" id="months" aria-label="Jump to month"></nav>
 <div id="list"></div>
 </main>
-<footer><div class="wrap">Questions about volunteering? Contact FIRST Illinois Robotics.</div></footer>
+<footer><div class="wrap">Questions about volunteering? <a href="mailto:contact@firstillinoisrobotics.org>Contact <em>FIRST</em> Illinois Robotics.</div></a></footer>
 
 <script>
-/* ============ SETUP: paste your published Google Sheet CSV link here ============
-   In Google Sheets: File > Share > Publish to web > choose the events tab and "Comma-separated values (.csv)" > Publish.
-   Sheet columns (row 1 headers): Date | Program | Event Name | Address | Volunteer Needs | Register URL
-   Date format: YYYY-MM-DD (for example 2027-02-14). Program: FLL, FTC or FRC. */
 const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSvMo4ueNWVRyiYbik3__UP24YYjJGnsS9oWzSchTzGCpQOdkDvBilhIBSLon0x6NAnHST9Zc-MwqsP/pub?gid=0&single=true&output=csv";
-/* ================================================================================ */
-
 const PROGRAMS = {FLL:"fll", FTC:"ftc", FRC:"frc"};
+const PROGRAM_NAMES = {FLL: "FIRST LEGO League", FTC: "FIRST Tech Challenge", FRC: "FIRST Robotics Competition"}
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const $ = id => document.getElementById(id);
 let events = [], active = new Set(Object.keys(PROGRAMS));
@@ -115,7 +110,7 @@ function el(tag,cls,text){ const e=document.createElement(tag); if(cls) e.classN
 function card(e,today){
   const c=el("div","ev"+(e.date<today?" done":""));
   const dt=el("div","dt"); dt.append(el("span","mo",MONTHS[e.date.getMonth()].slice(0,3).toUpperCase()),el("span","dy",String(e.date.getDate()))); c.append(dt);
-  const bd=el("div","bd"); bd.append(el("span","tag "+PROGRAMS[e.program],e.program),el("h3",null,e.name||"Event"));
+  const bd=el("div","bd"); bd.append(el("span","tag "+PROGRAMS[e.program],PROGRAM_NAMES[e.program]),el("h3",null,e.name||"Event"));
   if(e.address){ const a=el("a",null,e.address); a.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(e.address); a.target="_blank"; a.rel="noopener"; bd.append(a); }
   const p=el("p"); p.append(el("b",null,"Volunteers needed: "),document.createTextNode(e.needs||"Details coming soon")); bd.append(p); c.append(bd);
   const b=el("a","btn","Sign up to volunteer"); b.href=safeUrl(e.url); b.target="_blank"; b.rel="noopener"; c.append(b);
@@ -140,13 +135,13 @@ function render(){
   if(past.length){ const d=el("details"); d.append(el("summary",null,"Earlier events ("+past.length+" "+(past.length===1?"month":"months")+")")); past.forEach(k=>d.append(monthSection(k,groups[k],today,false))); list.append(d); }
 }
 function buildFilters(){
-  const box=$("filters"); box.append(el("span",null,"Show:"));
-  Object.keys(PROGRAMS).forEach(p=>{ const b=el("button","chip",p); b.type="button"; b.setAttribute("aria-pressed","true");
+  const box=$("filters"); box.append(el("span",null,"Click to Show:"));
+  Object.keys(PROGRAMS).forEach(p=>{ const b=el("button","chip",PROGRAM_NAMES[p]); b.type="button"; b.setAttribute("aria-pressed","true");
     b.onclick=()=>{ active.has(p)?active.delete(p):active.add(p); b.setAttribute("aria-pressed",active.has(p)); render(); }; box.append(b); });
 }
 async function init(){
   buildFilters();
-  if(!SHEET_CSV_URL){ events=sample(); $("status").append(el("div","notice","Showing sample events. Paste your published Google Sheet link into SHEET_CSV_URL in index.html to show real events."));
+  if(!SHEET_CSV_URL){ events=sample(); $("status").append(el("div","notice","Showing sample events. Please email contact@firstillinoisrobotics.org for updated events."));
   } else {
     try{ const r=await fetch(SHEET_CSV_URL); if(!r.ok) throw new Error(r.status); events=fromCSV(await r.text()); }
     catch(err){ $("status").append(el("div","notice err","We could not load the event list. Please refresh the page or try again later.")); }
