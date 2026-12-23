@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FIRST Illinois Robotics: Volunteer Event Guide</title>
+<title>FIRST Illinois Robotics: Event Calendar</title>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fraunces:wght@600;700&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#1B2230;--navy:#14213D;--navy2:#1F3159;--bg:#F6F7F9;--frc:#0066B3;--ftc:#F57E25;--fll:#ED1C24}
@@ -42,67 +42,129 @@ h2{font-family:Fraunces,Georgia,serif;font-size:32px;margin:0 0 16px;color:var(-
 details{margin-top:48px}
 summary{cursor:pointer;font-family:Fraunces,Georgia,serif;font-size:24px;color:var(--navy);padding:8px 0}
 footer{padding:48px 0 64px;color:#4A5568;font-size:15px}
+.when{list-style:none;margin:10px 0 6px;padding:0}.when li{font-weight:700;font-size:16px;padding:2px 0}
+.pill{display:inline-block;background:#EEF1F6;color:var(--navy);font-weight:700;font-size:14px;padding:4px 12px;border-radius:6px;margin-left:8px}
+.info{white-space:pre-line}
+.act{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn.alt{background:#fff;color:var(--navy);border:2px solid var(--navy);padding:12px 20px}
+.btn.alt:hover{background:var(--navy);color:#fff}
+.soon{color:#4A5568;font-size:15px}
+.f{font-style:italic}
 </style>
 </head>
 <body>
+
 <main class="wrap">
 <div id="status" role="status"></div>
 <div class="tools" id="filters" aria-label="Filter by program"></div>
 <nav class="tools" id="months" aria-label="Jump to month"></nav>
 <div id="list"></div>
-</main>
-<footer><div class="wrap">Questions about volunteering? <a href="mailto:contact@firstillinoisrobotics.org">Contact <em>FIRST</em> Illinois Robotics.</div></a></footer>
+</main><footer><div class="wrap">Questions about volunteering? <a href="mailto:contact@firstillinoisrobotics.org">Contact <em>FIRST</em> Illinois Robotics.</div></a></footer>
+
 
 <script>
-const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSvMo4ueNWVRyiYbik3__UP24YYjJGnsS9oWzSchTzGCpQOdkDvBilhIBSLon0x6NAnHST9Zc-MwqsP/pub?gid=0&single=true&output=csv";
+const CALENDAR_ID = "c_4e2607eeeb68c19de1301eb2ed4c34fe3f9d7d252925213f050862baf849e1de@group.calendar.google.com";
+const API_KEY = "AIzaSyDfRIBCjhmMRWnNHcXVVTob9GiR0bdRJZM";
+const TZ = "America/Chicago";
+
 const PROGRAMS = {FLL:"fll", FTC:"ftc", FRC:"frc"};
-const PROGRAM_NAMES = {FLL: "FIRST LEGO League", FTC: "FIRST Tech Challenge", FRC: "FIRST Robotics Competition"}
+const FULL = {FLL:"FIRST LEGO League Challenge", FTC:"FIRST Tech Challenge", FRC:"FIRST Robotics Competition"};
+const PROGRAM_MATCH = [["FLL",/lego league/i],["FTC",/tech challenge/i],["FRC",/robotics competition/i]];
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const $ = id => document.getElementById(id);
 let events = [], active = new Set(Object.keys(PROGRAMS));
 
-function parseCSV(text){
-  const rows=[]; let row=[], cell="", q=false;
-  for(let i=0;i<text.length;i++){
-    const c=text[i];
-    if(q){ if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=c; }
-    else if(c==='"') q=true;
-    else if(c===','){ row.push(cell); cell=""; }
-    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n') i++; row.push(cell); rows.push(row); row=[]; cell=""; }
-    else cell+=c;
-  }
-  if(cell||row.length){ row.push(cell); rows.push(row); }
-  return rows.filter(r=>r.some(x=>x.trim()));
+function el(tag,cls,text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+function elF(tag,cls,text){ const e=el(tag,cls); text.split(/\b(FIRST)\b/).forEach((p,i)=>{ if(i%2) e.append(el("em","f","FIRST")); else if(p) e.append(p); }); return e; }
+function safeUrl(u){ return /^https?:\/\//i.test(u) ? u : "#"; }
+function linkify(parent,text){
+  text.split(/(https?:\/\/[^\s<>"]+)/g).forEach((part,i)=>{
+    if(i%2){ const clean=part.replace(/[.,;:)]+$/,""), a=el("a",null,clean); a.href=clean; a.target="_blank"; a.rel="noopener"; parent.append(a); if(clean!==part) parent.append(part.slice(clean.length)); }
+    else if(part) parent.append(part);
+  });
 }
-function parseDate(s){
-  s=(s||"").trim(); let m;
-  if((m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return new Date(+m[1],+m[2]-1,+m[3]);
-  if((m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return new Date(+m[3],+m[1]-1,+m[2]);
-  return null;
+
+/* ---------- dates and times (always shown in Illinois time) ---------- */
+const dtf=new Intl.DateTimeFormat("en-US",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+function chi(iso){ const p={}; dtf.formatToParts(new Date(iso)).forEach(x=>p[x.type]=x.value); return {y:+p.year,m:+p.month-1,d:+p.day,h:+p.hour,min:+p.minute}; }
+const tm=t=>(t.h%12||12)+":"+String(t.min).padStart(2,"0")+" "+(t.h<12?"AM":"PM");
+const dl=x=>new Date(x.y,x.m,x.d).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
+const sameDay=(a,b)=>a.y===b.y&&a.m===b.m&&a.d===b.d;
+function toSession(it){
+  let s,e,allDay=false;
+  if(it.start.date){ allDay=true; const a=it.start.date.split("-").map(Number), b=it.end.date.split("-").map(Number), last=new Date(b[0],b[1]-1,b[2]-1);
+    s={y:a[0],m:a[1]-1,d:a[2]}; e={y:last.getFullYear(),m:last.getMonth(),d:last.getDate()}; }
+  else { s=chi(it.start.dateTime); e=chi(it.end.dateTime); }
+  let label;
+  if(allDay) label=sameDay(s,e)?dl(s):dl(s)+" - "+dl(e);
+  else label=sameDay(s,e)?dl(s)+", "+tm(s)+" - "+tm(e):dl(s)+", "+tm(s)+" - "+dl(e)+", "+tm(e);
+  return {s,e,label,loc:(it.location||"").trim()};
 }
-function fromCSV(text){
-  const rows=parseCSV(text), head=rows.shift().map(h=>h.trim().toLowerCase());
-  const col=n=>head.indexOf(n);
-  const ix={date:col("date"),prog:col("program"),name:col("event name"),addr:col("address"),need:col("volunteer needs"),url:col("register url")};
-  return rows.map(r=>({date:parseDate(r[ix.date]),program:(r[ix.prog]||"").trim().toUpperCase(),name:(r[ix.name]||"").trim(),
-    address:(r[ix.addr]||"").trim(),needs:(r[ix.need]||"").trim(),url:(r[ix.url]||"").trim()})).filter(e=>e.date&&PROGRAMS[e.program]);
+
+/* ---------- description parsing ---------- */
+function parseDesc(raw){
+  const doc=new DOMParser().parseFromString(raw||"","text/html");
+  doc.querySelectorAll("a[href]").forEach(a=>{ const h=a.getAttribute("href"), t=a.textContent.trim(); a.replaceWith(doc.createTextNode(!t||/^https?:/i.test(t)?h:t+" "+h)); });
+  doc.querySelectorAll("br").forEach(b=>b.replaceWith("\n"));
+  doc.querySelectorAll("p,div,li,h1,h2,h3,tr").forEach(n=>n.append("\n"));
+  let vol="", live=""; const rest=[];
+  doc.body.textContent.replace(/\u00a0/g," ").split(/\r?\n/).forEach(l=>{
+    const u=l.match(/https?:\/\/\S+/), url=u?u[0].replace(/[.,;)]+$/,""):"";
+    if(/^\s*volunteer link\s*:/i.test(l)){ if(url&&!vol) vol=url; }
+    else if(/^\s*live results\s*:/i.test(l)){ if(url&&!live) live=url; }
+    else rest.push(l.trimEnd());
+  });
+  const info=rest.join("\n").replace(/\n{3,}/g,"\n\n").trim().replace(/^additional information\s*:\s*/i,"");
+  return {vol,live,info};
+}
+
+/* ---------- turn calendar entries into event cards ---------- */
+function build(items){
+  const groups=new Map();
+  items.filter(i=>i.status!=="cancelled"&&i.summary&&i.start&&i.end).sort((a,b)=>(a.start.dateTime||a.start.date).localeCompare(b.start.dateTime||b.start.date)).forEach(i=>{
+    const m=i.summary.match(/^\s*(.+?)\s+[-\u2013\u2014]\s+(.+?)\s*$/); if(!m) return;
+    const hit=PROGRAM_MATCH.find(p=>p[1].test(m[1])); if(!hit) return;
+    const program=hit[0], name=m[2], k=program+"|"+name.toLowerCase(), d=parseDesc(i.description), ses=toSession(i);
+    let e=groups.get(k);
+    if(!e){ e={program,name,address:ses.loc,vol:d.vol,live:d.live,info:d.info,sessions:[]}; groups.set(k,e); }
+    else { e.vol=e.vol||d.vol; e.live=e.live||d.live; e.info=e.info||d.info; e.address=e.address||ses.loc; }
+    e.sessions.push(ses);
+  });
+  return [...groups.values()].map(e=>{ const f=e.sessions[0].s, l=e.sessions[e.sessions.length-1].e;
+    e.date=new Date(f.y,f.m,f.d); e.last=new Date(l.y,l.m,l.d,23,59); return e; }).sort((a,b)=>a.date-b.date);
+}
+async function loadCalendar(){
+  const now=new Date(), cutoff=new Date(now.getMonth()>=7?now.getFullYear():now.getFullYear()-1,7,1), end=new Date(cutoff.getFullYear()+2,0,1);
+  let items=[], token="";
+  do{
+    const q=new URLSearchParams({key:API_KEY,singleEvents:"true",orderBy:"startTime",maxResults:"2500",timeMin:cutoff.toISOString(),timeMax:end.toISOString()}); if(token) q.set("pageToken",token);
+    const r=await fetch("https://www.googleapis.com/calendar/v3/calendars/"+encodeURIComponent(CALENDAR_ID)+"/events?"+q);
+    if(!r.ok){ let msg="HTTP "+r.status; try{ msg=(await r.json()).error.message||msg; }catch(e){} throw new Error(msg); }
+    const d=await r.json(); items=items.concat(d.items||[]); token=d.nextPageToken||"";
+  }while(token);
+  return build(items);
 }
 function sample(){
   const t=new Date(), d=(m,day)=>new Date(t.getFullYear(),t.getMonth()+m,day);
-  const mk=(date,program)=>({date,program,name:"[Event name]",address:"[Street address, City, IL]",needs:"[Roles and headcount]",url:"#"});
-  return [mk(d(0,20),"FLL"),mk(d(0,27),"FTC"),mk(d(1,8),"FTC"),mk(d(1,22),"FRC"),mk(d(2,5),"FRC"),mk(d(-1,10),"FLL")];
+  const mk=(date,program,labels)=>({date,last:date,program,name:"[Event name]",address:"[Street address, City, IL]",info:"[Additional information from the calendar description]",vol:"#",live:"#",sessions:labels.map(label=>({label,loc:""}))});
+  return [mk(d(0,20),"FLL",["[Day, Mon DD], [start] - [end]"]),mk(d(0,27),"FTC",["[Day, Mon DD], [start] - [end]","[Day, Mon DD], [start] - [end]"]),mk(d(1,8),"FRC",["[Day, Mon DD] - [Day, Mon DD]"])];
 }
-function safeUrl(u){ return /^https?:\/\//i.test(u) ? u : "#"; }
-function el(tag,cls,text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
 
+/* ---------- display ---------- */
 function card(e,today){
-  const c=el("div","ev"+(e.date<today?" done":""));
+  const c=el("div","ev"+(e.last<today?" done":""));
   const dt=el("div","dt"); dt.append(el("span","mo",MONTHS[e.date.getMonth()].slice(0,3).toUpperCase()),el("span","dy",String(e.date.getDate()))); c.append(dt);
-  const bd=el("div","bd"); bd.append(el("span","tag "+PROGRAMS[e.program],PROGRAM_NAMES[e.program]),el("h3",null,e.name||"Event"));
+  const bd=el("div","bd"), row=el("div"); row.append(elF("span","tag "+PROGRAMS[e.program],FULL[e.program]));
+  if(e.sessions.length>1) row.append(el("span","pill",e.sessions.length+" dates"));
+  bd.append(row,elF("h3",null,e.name));
+  const ul=el("ul","when"); e.sessions.forEach(s=>ul.append(el("li",null,s.label+(s.loc&&s.loc!==e.address?" ("+s.loc+")":"")))); bd.append(ul);
   if(e.address){ const a=el("a",null,e.address); a.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(e.address); a.target="_blank"; a.rel="noopener"; bd.append(a); }
-  const p=el("p"); p.append(el("b",null,"Volunteers needed: "),document.createTextNode(e.needs||"Details coming soon")); bd.append(p); c.append(bd);
-  const b=el("a","btn","Sign up to volunteer"); b.href=safeUrl(e.url); b.target="_blank"; b.rel="noopener"; c.append(b);
-  return c;
+  if(e.info){ const p=el("p","info"); p.append(el("b",null,"Additional information: ")); linkify(p,e.info); bd.append(p); }
+  c.append(bd);
+  const act=el("div","act");
+  if(e.vol){ const b=el("a","btn","Sign up to volunteer"); b.href=safeUrl(e.vol); b.target="_blank"; b.rel="noopener"; act.append(b); } else act.append(el("span","soon","Volunteer sign-up coming soon"));
+  if(e.live){ const b=el("a","btn alt","Live Results"); b.href=safeUrl(e.live); b.target="_blank"; b.rel="noopener"; act.append(b); }
+  c.append(act); return c;
 }
 function monthSection(key,items,today,isNow){
   const [y,m]=key.split("-").map(Number), s=el("section"); s.id="m-"+key;
@@ -111,8 +173,7 @@ function monthSection(key,items,today,isNow){
 }
 function render(){
   const today=new Date(); today.setHours(0,0,0,0);
-  const curKey=today.getFullYear()+"-"+today.getMonth();
-  const groups={};
+  const curKey=today.getFullYear()+"-"+today.getMonth(), groups={};
   events.filter(e=>active.has(e.program)).sort((a,b)=>a.date-b.date).forEach(e=>{ const k=e.date.getFullYear()+"-"+e.date.getMonth(); (groups[k]=groups[k]||[]).push(e); });
   const val=k=>{const [y,m]=k.split("-").map(Number);return y*12+m;}, cur=val(curKey);
   const keys=Object.keys(groups).sort((a,b)=>val(a)-val(b));
@@ -123,17 +184,15 @@ function render(){
   if(past.length){ const d=el("details"); d.append(el("summary",null,"Earlier events ("+past.length+" "+(past.length===1?"month":"months")+")")); past.forEach(k=>d.append(monthSection(k,groups[k],today,false))); list.append(d); }
 }
 function buildFilters(){
-  const box=$("filters"); box.append(el("span",null,"Click to Show:"));
-  Object.keys(PROGRAMS).forEach(p=>{ const b=el("button","chip",PROGRAM_NAMES[p]); b.type="button"; b.setAttribute("aria-pressed","true");
+  const box=$("filters"); box.append(el("span",null,"Show:"));
+  Object.keys(PROGRAMS).forEach(p=>{ const b=elF("button","chip",FULL[p]); b.type="button"; b.setAttribute("aria-pressed","true");
     b.onclick=()=>{ active.has(p)?active.delete(p):active.add(p); b.setAttribute("aria-pressed",active.has(p)); render(); }; box.append(b); });
 }
 async function init(){
-  buildFilters();
-  if(!SHEET_CSV_URL){ events=sample(); $("status").append(el("div","notice","Showing sample events. Please email contact@firstillinoisrobotics.org for updated events."));
-  } else {
-    try{ const r=await fetch(SHEET_CSV_URL); if(!r.ok) throw new Error(r.status); events=fromCSV(await r.text()); }
-    catch(err){ $("status").append(el("div","notice err","We could not load the event list. Please refresh the page or try again later.")); }
-  }
+  buildFilters(); const st=$("status");
+  if(!API_KEY){ events=sample(); st.append(el("div","notice","Showing sample events. Please email contact@firstillinoisrobotics.org for updated events.")); }
+  else { try{ events=await loadCalendar(); if(!events.length) st.append(el("div","notice","No events were found. Check that the calendar is public and that titles look like: FIRST Tech Challenge - Event Name.")); }
+    catch(err){ console.error(err); st.append(el("div","notice err","We could not load the event calendar ("+err.message+"). Please refresh the page or try again later.")); } }
   render();
 }
 init();
